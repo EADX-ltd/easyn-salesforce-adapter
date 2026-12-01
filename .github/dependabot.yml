@@ -1,0 +1,39 @@
+version: 2
+
+registries:
+  confluent:
+    type: maven-repository
+    url: https://packages.confluent.io/maven/
+
+updates:
+  - package-ecosystem: maven
+    directory: /
+    registries: [confluent]
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # versions managed together by their BOMs / parents
+      spring:
+        patterns: ["org.springframework*"]
+      camel:
+        patterns: ["org.apache.camel*"]
+      kafka-confluent:
+        patterns: ["io.confluent*", "org.apache.kafka*"]
+      test:
+        patterns: ["org.junit*", "org.assertj*", "org.mockito*", "org.testcontainers*", "com.tngtech.archunit*"]
+    ignore:
+      # The generated Salesforce DTOs in sf-models/src/snapshot come from this plugin version; update it together
+      # with a regenerated snapshot.
+      - dependency-name: "org.apache.camel.maven:camel-salesforce-maven-plugin"
+      # Major versions (Spring Boot 4, Confluent 8, ...) need migration work; do them by hand.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      # Each Camel minor release targets a specific Spring Boot version; move both together by hand.
+      - dependency-name: "org.apache.camel*"
+        update-types: ["version-update:semver-minor"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

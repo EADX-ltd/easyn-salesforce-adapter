@@ -1,0 +1,125 @@
+{
+  "type" : "record",
+  "name" : "Widget",
+  "namespace" : "com.eadx.testdto.avroschema",
+  "fields" : [ {
+    "name" : "Colour__c",
+    "type" : [ "null", "string" ],
+    "default" : null
+  }, {
+    "name" : "CreatedById",
+    "type" : [ "null", "string" ],
+    "default" : null
+  }, {
+    "name" : "CreatedDate",
+    "type" : [ "null", {
+      "type" : "long",
+      "logicalType" : "timestamp-millis"
+    } ],
+    "default" : null
+  }, {
+    "name" : "DueAt",
+    "type" : [ "null", {
+      "type" : "long",
+      "logicalType" : "timestamp-millis"
+    } ],
+    "default" : null
+  }, {
+    "name" : "DueDate",
+    "type" : [ "null", {
+      "type" : "int",
+      "logicalType" : "date"
+    } ],
+    "default" : null
+  }, {
+    "name" : "Id",
+    "type" : [ "null", "string" ],
+    "default" : null
+  }, {
+    "name" : "IsDeleted",
+    "type" : [ "null", "boolean" ],
+    "default" : null
+  }, {
+    "name" : "LastActivityDate",
+    "type" : [ "null", {
+      "type" : "int",
+      "logicalType" : "date"
+    } ],
+    "default" : null
+  }, {
+    "name" : "LastModifiedById",
+    "type" : [ "null", "string" ],
+    "default" : null
+  }, {
+    "name" : "LastModifiedDate",
+    "type" : [ "null", {
+      "type" : "long",
+      "logicalType" : "timestamp-millis"
+    } ],
+    "default" : null
+  }, {
+    "name" : "LastReferencedDate",
+    "type" : [ "null", {
+      "type" : "long",
+      "logicalType" : "timestamp-millis"
+    } ],
+    "default" : null
+  }, {
+    "name" : "LastViewedDate",
+    "type" : [ "null", {
+      "type" : "long",
+      "logicalType" : "timestamp-millis"
+    } ],
+    "default" : null
+  }, {
+    "name" : "Name",
+    "type" : [ "null", "string" ],
+    "default" : null
+  }, {
+    "name" : "OwnerId",
+    "type" : [ "null", "string" ],
+    "default" : null
+  }, {
+    "name" : "Quantity",
+    "type" : [ "null", {
+      "type" : "int",
+      "java-class" : "java.lang.Integer"
+    } ],
+    "default" : null
+  }, {
+    "name" : "SystemModstamp",
+    "type" : [ "null", {
+      "type" : "long",
+      "logicalType" : "timestamp-millis"
+    } ],
+    "default" : null
+  }, {
+    "name" : "attributes",
+    "type" : [ "null", {
+      "type" : "record",
+      "name" : "Attributes",
+      "namespace" : "com.eadx.avro.sf",
+      "fields" : [ {
+        "name" : "referenceId",
+        "type" : [ "null", "string" ],
+        "default" : null
+      }, {
+        "name" : "type",
+        "type" : [ "null", "string" ],
+        "default" : null
+      }, {
+        "name" : "url",
+        "type" : [ "null", "string" ],
+        "default" : null
+      } ]
+    } ],
+    "default" : null
+  }, {
+    "name" : "Tags",
+    "type" : [ "null", {
+      "type" : "array",
+      "items" : "string"
+    } ],
+    "default" : null
+  } ]
+}
