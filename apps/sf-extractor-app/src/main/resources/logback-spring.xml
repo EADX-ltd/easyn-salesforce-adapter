@@ -1,0 +1,36 @@
+<configuration>
+    <!-- makes spring.application.name available to the file names below -->
+    <springProperty scope="context" name="spring.application.name" source="spring.application.name" defaultValue="app"/>
+    <!-- timestamp with a comma before the milliseconds, then level, trace ids, logger, thread, message -->
+    <property name="LOG_PATTERN"
+              value="%replace(%d{yyyy-MM-dd HH:mm:ss.SSS}){'\.',','} %-5level traceId=%X{traceId:-none}, spanId=%X{spanId:-none}, tr-Id=%X{trId:-none} [%c{2}] [%thread] %msg%n"/>
+
+    <!-- Console appender -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
+            <pattern>${LOG_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <!-- File appender with rolling policy (relative to the working directory: /app/logs in the Docker images) -->
+    <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>logs/${spring.application.name:-app}.log</file>
+        <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
+            <pattern>${LOG_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>logs/${spring.application.name:-app}-%d{yyyy-MM-dd}.%i.log</fileNamePattern>
+            <maxFileSize>50MB</maxFileSize>
+            <maxHistory>30</maxHistory>
+            <totalSizeCap>1GB</totalSizeCap>
+        </rollingPolicy>
+    </appender>
+
+    <!-- Root logger configuration -->
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="FILE"/>
+    </root>
+</configuration>

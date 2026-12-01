@@ -1,0 +1,483 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://maven.apache.org/POM/4.0.0"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.eadx.salesforce</groupId>
+        <artifactId>salesforce-adapter-parent</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>sf-models</artifactId>
+    <name>sf-models</name>
+    <description>
+        Salesforce models: camel-salesforce DTOs (from a live org, or from the committed snapshot), Avro schemas and
+        classes (com.eadx.avro.sf), DTO/Avro mappers (com.eadx.mappers) and ModelContext. See README.md.
+    </description>
+
+    <properties>
+        <!-- The SObjects to generate models (and routes, topologies, topics) for. -->
+        <salesforce.objects>User,Event,Account</salesforce.objects>
+        <!--
+          Where the DTOs come from:
+            - no Salesforce credentials in the environment (default, CI, contributors): the committed snapshot in
+              src/snapshot/java. No network access, no org needed.
+            - SF_CLIENT_ID set: profile salesforce-live generates them from the org and refreshes the snapshot
+              (check `git diff sf-models/src/snapshot` and commit it when the org changed).
+              `-P!salesforce-live` forces the snapshot even with credentials set.
+        -->
+        <salesforce.offline>true</salesforce.offline>
+        <salesforce.live.phase>none</salesforce.live.phase>
+        <salesforce.snapshot.phase>generate-sources</salesforce.snapshot.phase>
+        <salesforce.snapshot.dir>${project.basedir}/src/snapshot/java</salesforce.snapshot.dir>
+        <salesforce.generated.dir>${project.build.directory}/generated-sources/camel-salesforce</salesforce.generated.dir>
+        <!--
+          Credentials for DTO generation (profile salesforce-live only). Never put values here; set environment variables
+          (e.g. `set -a; . ~/.config/sf-models.env; set +a`). Always required: SF_CLIENT_ID, SF_USERNAME, SF_LOGIN_URL.
+          Login flow, chosen by which variables are set:
+            - OAuth JWT Bearer (default; External Client App with "Enable JWT Bearer Flow" and the uploaded certificate):
+              SF_KEYSTORE (path to a PKCS12 keystore with the private key), SF_KEYSTORE_PASSWORD,
+              optionally SF_JWT_AUDIENCE (default https://login.salesforce.com; sandboxes: https://test.salesforce.com)
+            - OAuth username-password (needs a Connected App), when SF_PASSWORD is set: SF_PASSWORD, SF_CLIENT_SECRET
+          In live mode the build fails at validate if a required one is missing (maven-enforcer-plugin).
+          Empty values below are left out of the plugin configuration; camel-salesforce then picks the flow.
+        -->
+        <salesforce.clientId>${env.SF_CLIENT_ID}</salesforce.clientId>
+        <salesforce.username>${env.SF_USERNAME}</salesforce.username>
+        <salesforce.loginUrl>${env.SF_LOGIN_URL}</salesforce.loginUrl>
+        <salesforce.jwtAudience>https://login.salesforce.com</salesforce.jwtAudience>
+        <salesforce.keystoreType>pkcs12</salesforce.keystoreType>
+        <salesforce.keystore/>
+        <salesforce.keystorePassword/>
+        <salesforce.clientSecret/>
+        <salesforce.password/>
+        <!--
+          Only the DTO generator runs on 4.17.0: the plugin supports JWT (keystoreResource) from 4.9; 4.4.2 only
+          supports username-password. The generated DTOs compile and run against camel-salesforce ${spring.camel.version}.
+        -->
+        <models.camel-salesforce-maven-plugin.version>4.17.0</models.camel-salesforce-maven-plugin.version>
+        <models.avro-maven-plugin.version>1.11.3</models.avro-maven-plugin.version>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.mapstruct</groupId>
+            <artifactId>mapstruct</artifactId>
+            <version>${mapstruct.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.mapstruct</groupId>
+            <artifactId>mapstruct-processor</artifactId>
+            <version>${mapstruct.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-lang3</artifactId>
+            <version>3.17.0</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.camel</groupId>
+            <artifactId>camel-salesforce</artifactId>
+            <version>${spring.camel.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.dataformat</groupId>
+            <artifactId>jackson-dataformat-avro</artifactId>
+            <!-- version from Spring Boot, same as at runtime (the old models repo pinned 2.17.0, which needs jackson-core 2.16+) -->
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.datatype</groupId>
+            <artifactId>jackson-datatype-jsr310</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.freemarker</groupId>
+            <artifactId>freemarker</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.reflections</groupId>
+            <artifactId>reflections</artifactId>
+            <version>0.10.2</version>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <!-- the root pom filters resources; that would touch the ${...} in the FreeMarker templates. -->
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>false</filtering>
+            </resource>
+        </resources>
+        <plugins>
+            <!-- Fail early with a clear message instead of a Salesforce login error. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <version>3.5.0</version>
+                <executions>
+                    <execution>
+                        <id>require-salesforce-credentials</id>
+                        <phase>validate</phase>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${salesforce.offline}</skip>
+                            <rules>
+                                <requireEnvironmentVariable>
+                                    <variableName>SF_CLIENT_ID</variableName>
+                                    <message>sf-models generates the Salesforce DTOs on every build: set SF_CLIENT_ID, SF_USERNAME, SF_LOGIN_URL and SF_KEYSTORE + SF_KEYSTORE_PASSWORD (JWT) or SF_PASSWORD + SF_CLIENT_SECRET. See the comment at the top of sf-models/pom.xml.</message>
+                                </requireEnvironmentVariable>
+                                <requireEnvironmentVariable>
+                                    <variableName>SF_USERNAME</variableName>
+                                </requireEnvironmentVariable>
+                                <requireEnvironmentVariable>
+                                    <variableName>SF_LOGIN_URL</variableName>
+                                </requireEnvironmentVariable>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!-- 1a. Salesforce DTOs (org.apache.camel.salesforce.dto) from the org (profile salesforce-live) -->
+            <plugin>
+                <groupId>org.apache.camel.maven</groupId>
+                <artifactId>camel-salesforce-maven-plugin</artifactId>
+                <version>${models.camel-salesforce-maven-plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>generate-dto</id>
+                        <phase>${salesforce.live.phase}</phase>
+                        <goals>
+                            <goal>generate</goal>
+                        </goals>
+                    </execution>
+                </executions>
+                <configuration>
+                    <useStringsForPicklists>true</useStringsForPicklists>
+                    <clientId>${salesforce.clientId}</clientId>
+                    <userName>${salesforce.username}</userName>
+                    <loginUrl>${salesforce.loginUrl}</loginUrl>
+                    <!-- JWT Bearer -->
+                    <keystoreResource>${salesforce.keystore}</keystoreResource>
+                    <keystorePassword>${salesforce.keystorePassword}</keystorePassword>
+                    <keystoreType>${salesforce.keystoreType}</keystoreType>
+                    <jwtAudience>${salesforce.jwtAudience}</jwtAudience>
+                    <!-- username-password -->
+                    <clientSecret>${salesforce.clientSecret}</clientSecret>
+                    <password>${salesforce.password}</password>
+                    <includes>${salesforce.objects}</includes>
+                    <outputDirectory>${salesforce.generated.dir}</outputDirectory>
+                </configuration>
+            </plugin>
+
+            <!-- 1b. ... or from the committed snapshot (default) -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-resources-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>use-dto-snapshot</id>
+                        <phase>${salesforce.snapshot.phase}</phase>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${salesforce.generated.dir}</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <directory>${salesforce.snapshot.dir}</directory>
+                                    <filtering>false</filtering>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>build-helper-maven-plugin</artifactId>
+                <executions>
+                    <!-- inherited from the root pluginManagement; this module does not use sf-codegen -->
+                    <execution>
+                        <id>add-sf-codegen-sources</id>
+                        <phase>none</phase>
+                    </execution>
+                    <execution>
+                        <id>add-camel-src</id>
+                        <phase>generate-sources</phase>
+                        <goals>
+                            <goal>add-source</goal>
+                        </goals>
+                        <configuration>
+                            <sources>
+                                <source>${project.build.directory}/generated-sources/camel-salesforce</source>
+                                <source>${project.build.directory}/generated-sources/avro</source>
+                                <source>${project.build.directory}/generated-sources/generated-mappers</source>
+                                <source>${project.build.directory}/generated-sources/generated-context</source>
+                            </sources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!-- 2. Compile in three rounds: DTOs + generators, then Avro classes, then mappers -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <!-- the root pom sets -Amapstruct.defaultComponentModel=spring; the models jar never had Spring mappers
+                         (no Spring on this module's classpath), so drop it. -->
+                    <compilerArgs combine.self="override"/>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>org.mapstruct</groupId>
+                            <artifactId>mapstruct-processor</artifactId>
+                            <version>${mapstruct.version}</version>
+                        </path>
+                        <path>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                            <version>${lombok.version}</version>
+                        </path>
+                        <path>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok-mapstruct-binding</artifactId>
+                            <version>${lombok-mapstruct-binding.version}</version>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>compile-dtos</id>
+                        <phase>generate-sources</phase>
+                        <goals>
+                            <goal>compile</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>compile-mappers</id>
+                        <phase>process-classes</phase>
+                        <goals>
+                            <goal>compile</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!-- 3. ModelContext enum, .avsc from the DTOs, then mappers -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <executions>
+                    <!-- inherited from the root pluginManagement; this module does not use sf-codegen -->
+                    <execution>
+                        <id>sf-codegen</id>
+                        <phase>none</phase>
+                    </execution>
+                    <!-- live mode: copy the freshly generated DTOs into the snapshot -->
+                    <execution>
+                        <id>update-dto-snapshot</id>
+                        <phase>${salesforce.live.phase}</phase>
+                        <goals>
+                            <goal>java</goal>
+                        </goals>
+                        <configuration>
+                            <mainClass>com.eadx.UpdateDtoSnapshot</mainClass>
+                            <includeProjectDependencies>true</includeProjectDependencies>
+                            <arguments>
+                                <argument>${salesforce.generated.dir}</argument>
+                                <argument>${salesforce.snapshot.dir}</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>generate-model-context</id>
+                        <phase>generate-sources</phase>
+                        <goals>
+                            <goal>java</goal>
+                        </goals>
+                        <configuration>
+                            <mainClass>com.eadx.GenerateModelContextEnum</mainClass>
+                            <includeProjectDependencies>true</includeProjectDependencies>
+                            <arguments>
+                                <argument>org.apache.camel.salesforce.dto</argument>
+                                <argument>com.eadx.avro.sf</argument>
+                                <argument>${project.build.directory}/generated-sources/generated-context/com/eadx/context</argument>
+                            </arguments>
+                            <systemProperties>
+                                <systemProperty>
+                                    <key>models.basedir</key>
+                                    <value>${project.basedir}</value>
+                                </systemProperty>
+                            </systemProperties>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>dto-to-avsc</id>
+                        <phase>generate-sources</phase>
+                        <goals>
+                            <goal>java</goal>
+                        </goals>
+                        <configuration>
+                            <mainClass>com.eadx.GenerateAvroSchema</mainClass>
+                            <includeProjectDependencies>true</includeProjectDependencies>
+                            <arguments>
+                                <argument>org.apache.camel.salesforce.dto</argument>
+                                <argument>${project.build.directory}/generated-avro</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>generate-mappers</id>
+                        <phase>compile</phase>
+                        <goals>
+                            <goal>java</goal>
+                        </goals>
+                        <configuration>
+                            <mainClass>com.eadx.GenerateMappers</mainClass>
+                            <includeProjectDependencies>true</includeProjectDependencies>
+                            <arguments>
+                                <argument>org.apache.camel.salesforce.dto</argument>
+                                <argument>com.eadx.avro.sf</argument>
+                                <argument>${project.build.directory}/generated-sources/generated-mappers/com/eadx/mappers</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!-- 4. Avro classes (com.eadx.avro.sf) from the generated .avsc -->
+            <plugin>
+                <groupId>org.apache.avro</groupId>
+                <artifactId>avro-maven-plugin</artifactId>
+                <version>${models.avro-maven-plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>generated-avsc-to-java</id>
+                        <phase>generate-sources</phase>
+                        <goals>
+                            <goal>schema</goal>
+                        </goals>
+                        <configuration>
+                            <sourceDirectory>${project.build.directory}/generated-avro</sourceDirectory>
+                            <outputDirectory>${project.build.directory}/generated-sources/avro</outputDirectory>
+                            <stringType>String</stringType>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+
+    <profiles>
+        <!-- Generate the DTOs from the org when credentials are set; see the properties at the top. -->
+        <profile>
+            <id>salesforce-live</id>
+            <activation>
+                <property>
+                    <name>env.SF_CLIENT_ID</name>
+                </property>
+            </activation>
+            <properties>
+                <salesforce.offline>false</salesforce.offline>
+                <salesforce.live.phase>generate-sources</salesforce.live.phase>
+                <salesforce.snapshot.phase>none</salesforce.snapshot.phase>
+            </properties>
+        </profile>
+        <!-- OAuth JWT Bearer: the default login in live mode, when SF_PASSWORD is not set. -->
+        <profile>
+            <id>sf-jwt</id>
+            <activation>
+                <property>
+                    <name>!env.SF_PASSWORD</name>
+                </property>
+            </activation>
+            <properties>
+                <salesforce.keystore>${env.SF_KEYSTORE}</salesforce.keystore>
+                <salesforce.keystorePassword>${env.SF_KEYSTORE_PASSWORD}</salesforce.keystorePassword>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-enforcer-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>require-jwt-keystore</id>
+                                <phase>validate</phase>
+                                <goals>
+                                    <goal>enforce</goal>
+                                </goals>
+                                <configuration>
+                                    <skip>${salesforce.offline}</skip>
+                                    <rules>
+                                        <requireEnvironmentVariable>
+                                            <variableName>SF_KEYSTORE</variableName>
+                                        </requireEnvironmentVariable>
+                                        <requireEnvironmentVariable>
+                                            <variableName>SF_KEYSTORE_PASSWORD</variableName>
+                                        </requireEnvironmentVariable>
+                                    </rules>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <!-- OAuth username-password, when SF_PASSWORD is set (needs a Connected App). -->
+        <profile>
+            <id>sf-username-password</id>
+            <activation>
+                <property>
+                    <name>env.SF_PASSWORD</name>
+                </property>
+            </activation>
+            <properties>
+                <salesforce.password>${env.SF_PASSWORD}</salesforce.password>
+                <salesforce.clientSecret>${env.SF_CLIENT_SECRET}</salesforce.clientSecret>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-enforcer-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>require-username-password</id>
+                                <phase>validate</phase>
+                                <goals>
+                                    <goal>enforce</goal>
+                                </goals>
+                                <configuration>
+                                    <skip>${salesforce.offline}</skip>
+                                    <rules>
+                                        <requireEnvironmentVariable>
+                                            <variableName>SF_CLIENT_SECRET</variableName>
+                                        </requireEnvironmentVariable>
+                                    </rules>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <!-- Optional JWT audience override (sandboxes: https://test.salesforce.com). -->
+        <profile>
+            <id>sf-jwt-audience</id>
+            <activation>
+                <property>
+                    <name>env.SF_JWT_AUDIENCE</name>
+                </property>
+            </activation>
+            <properties>
+                <salesforce.jwtAudience>${env.SF_JWT_AUDIENCE}</salesforce.jwtAudience>
+            </properties>
+        </profile>
+    </profiles>
+</project>

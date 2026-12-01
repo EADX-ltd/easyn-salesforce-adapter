@@ -1,0 +1,487 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://maven.apache.org/POM/4.0.0"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd"
+         child.project.url.inherit.append.path="false">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.2.5</version>
+        <relativePath/> <!-- lookup parent from repository -->
+    </parent>
+
+    <groupId>com.eadx.salesforce</groupId>
+    <artifactId>salesforce-adapter-parent</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+    <name>salesforce-adapter-parent</name>
+    <description>Salesforce to Kafka: adapter and Kafka infrastructure modules</description>
+    <url>https://github.com/EADX-ltd/easyn-salesforce-adapter</url>
+    <inceptionYear>2026</inceptionYear>
+
+    <!-- set here, or the modules inherit Spring Boot's project metadata from spring-boot-starter-parent -->
+    <organization>
+        <name>EADX Ltd</name>
+        <url>https://github.com/EADX-ltd</url>
+    </organization>
+    <licenses>
+        <license>
+            <name>Apache License, Version 2.0 with Commons Clause License Condition v1.0</name>
+            <url>https://commonsclause.com/</url>
+            <distribution>repo</distribution>
+            <comments>Apache 2.0 (https://www.apache.org/licenses/LICENSE-2.0) restricted by the Commons Clause: see LICENSE</comments>
+        </license>
+    </licenses>
+    <developers>
+        <developer>
+            <name>EADX Ltd</name>
+            <organization>EADX Ltd</organization>
+            <organizationUrl>https://github.com/EADX-ltd</organizationUrl>
+        </developer>
+    </developers>
+    <scm child.scm.connection.inherit.append.path="false" child.scm.developerConnection.inherit.append.path="false"
+         child.scm.url.inherit.append.path="false">
+        <url>https://github.com/EADX-ltd/easyn-salesforce-adapter</url>
+        <connection>scm:git:https://github.com/EADX-ltd/easyn-salesforce-adapter.git</connection>
+        <developerConnection>scm:git:git@github.com:EADX-ltd/easyn-salesforce-adapter.git</developerConnection>
+    </scm>
+    <issueManagement>
+        <system>GitHub</system>
+        <url>https://github.com/EADX-ltd/easyn-salesforce-adapter/issues</url>
+    </issueManagement>
+
+    <modules>
+        <module>sf-models</module>
+        <module>sf-common</module>
+        <module>sf-codegen</module>
+        <module>sf-kafka</module>
+        <module>sf-adapter</module>
+        <module>apps/sf-extractor-app</module>
+    </modules>
+
+    <properties>
+        <java.version>17</java.version>
+        <maven.compiler.release>17</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+        <!-- Versions not managed by Spring Boot (or overriding it) -->
+        <spring.camel.version>4.4.2</spring.camel.version>
+        <confluent.version>7.6.1</confluent.version>
+        <avro.version>1.11.0</avro.version>
+        <lombok.version>1.18.34</lombok.version>
+        <mapstruct.version>1.5.5.Final</mapstruct.version>
+        <lombok-mapstruct-binding.version>0.2.0</lombok-mapstruct-binding.version>
+        <commons-io.version>2.14.0</commons-io.version>
+        <commons-collections4.version>4.4</commons-collections4.version>
+        <springdoc.version>2.2.0</springdoc.version>
+        <commons-pool2.version>2.12.1</commons-pool2.version>
+        <archunit.version>1.5.1</archunit.version>
+        <jacoco.version>0.8.12</jacoco.version>
+        <jacoco.minimum.line>1.00</jacoco.minimum.line>
+        <jacoco.minimum.branch>1.00</jacoco.minimum.branch>
+        <jacoco.haltOnFailure>true</jacoco.haltOnFailure>
+        <!-- also used to skip the "tests must have run" check below -->
+        <skipTests>false</skipTests>
+        <sf-codegen.templates>${project.basedir}/src/main/codegen</sf-codegen.templates>
+        <sf-codegen.java-out>${project.build.directory}/generated-sources/sf-codegen</sf-codegen.java-out>
+        <sf-codegen.other-out>${project.build.directory}/generated-resources/sf-codegen</sf-codegen.other-out>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- third-party versions not managed by Spring Boot -->
+            <dependency>
+                <groupId>io.confluent</groupId>
+                <artifactId>kafka-streams-avro-serde</artifactId>
+                <version>${confluent.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.confluent</groupId>
+                <artifactId>kafka-avro-serializer</artifactId>
+                <version>${confluent.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.confluent</groupId>
+                <artifactId>kafka-schema-registry-client</artifactId>
+                <version>${confluent.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.avro</groupId>
+                <artifactId>avro</artifactId>
+                <version>${avro.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.mapstruct</groupId>
+                <artifactId>mapstruct</artifactId>
+                <version>${mapstruct.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.mapstruct</groupId>
+                <artifactId>mapstruct-processor</artifactId>
+                <version>${mapstruct.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>commons-io</groupId>
+                <artifactId>commons-io</artifactId>
+                <version>${commons-io.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.commons</groupId>
+                <artifactId>commons-collections4</artifactId>
+                <version>${commons-collections4.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.commons</groupId>
+                <artifactId>commons-pool2</artifactId>
+                <version>${commons-pool2.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+                <version>${springdoc.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.reflections</groupId>
+                <artifactId>reflections</artifactId>
+                <version>0.10.2</version>
+            </dependency>
+            <!-- Camel (spring.camel.version) -->
+            <dependency>
+                <groupId>org.apache.camel.springboot</groupId>
+                <artifactId>camel-salesforce-starter</artifactId>
+                <version>${spring.camel.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.camel.springboot</groupId>
+                <artifactId>camel-spring-boot-starter</artifactId>
+                <version>${spring.camel.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.camel.springboot</groupId>
+                <artifactId>camel-kafka-starter</artifactId>
+                <version>${spring.camel.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.camel.springboot</groupId>
+                <artifactId>camel-jackson-avro-starter</artifactId>
+                <version>${spring.camel.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.camel</groupId>
+                <artifactId>camel-salesforce</artifactId>
+                <version>${spring.camel.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.camel</groupId>
+                <artifactId>camel-netty-http</artifactId>
+                <version>${spring.camel.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.camel</groupId>
+                <artifactId>camel-avro</artifactId>
+                <version>${spring.camel.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.camel</groupId>
+                <artifactId>camel-jackson-avro</artifactId>
+                <version>${spring.camel.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.camel</groupId>
+                <artifactId>camel-componentdsl</artifactId>
+                <version>${spring.camel.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.camel</groupId>
+                <artifactId>camel-endpointdsl</artifactId>
+                <version>${spring.camel.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.camel</groupId>
+                <artifactId>camel-quartz</artifactId>
+                <version>${spring.camel.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.camel</groupId>
+                <artifactId>camel-csv</artifactId>
+                <version>${spring.camel.version}</version>
+            </dependency>
+            <!-- this repo -->
+            <dependency>
+                <groupId>com.eadx.salesforce</groupId>
+                <artifactId>sf-models</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.eadx.salesforce</groupId>
+                <artifactId>sf-common</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.eadx.salesforce</groupId>
+                <artifactId>sf-codegen</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.eadx.salesforce</groupId>
+                <artifactId>sf-kafka</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.eadx.salesforce</groupId>
+                <artifactId>sf-adapter</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <!-- build / test -->
+            <dependency>
+                <groupId>org.freemarker</groupId>
+                <artifactId>freemarker</artifactId>
+                <version>2.3.33</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.camel</groupId>
+                <artifactId>camel-kafka</artifactId>
+                <version>${spring.camel.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.camel</groupId>
+                <artifactId>camel-test-junit5</artifactId>
+                <version>${spring.camel.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.tngtech.archunit</groupId>
+                <artifactId>archunit-junit5</artifactId>
+                <version>${archunit.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <!-- Every module gets lombok and the test basics. -->
+    <dependencies>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <!--
+                  Code generation (sf-codegen). A module that declares exec-maven-plugin and
+                  build-helper-maven-plugin generates from its own src/main/codegen/*.ftl into
+                  target/generated-sources/sf-codegen. The module must have sf-codegen as a
+                  provided dependency, so it is on the compile classpath but not packaged.
+                -->
+                <plugin>
+                    <groupId>org.codehaus.mojo</groupId>
+                    <artifactId>exec-maven-plugin</artifactId>
+                    <version>3.7.0</version>
+                    <executions>
+                        <execution>
+                            <id>sf-codegen</id>
+                            <phase>generate-sources</phase>
+                            <goals>
+                                <goal>java</goal>
+                            </goals>
+                            <configuration>
+                                <mainClass>com.eadx.salesforce.codegen.GenerateSObjectRoutes</mainClass>
+                                <includeProjectDependencies>true</includeProjectDependencies>
+                                <classpathScope>compile</classpathScope>
+                                <cleanupDaemonThreads>false</cleanupDaemonThreads>
+                                <arguments>
+                                    <argument>${sf-codegen.templates}</argument>
+                                    <argument>${sf-codegen.java-out}</argument>
+                                    <argument>${sf-codegen.other-out}</argument>
+                                </arguments>
+                            </configuration>
+                        </execution>
+                    </executions>
+                </plugin>
+                <plugin>
+                    <groupId>org.codehaus.mojo</groupId>
+                    <artifactId>build-helper-maven-plugin</artifactId>
+                    <version>3.5.0</version>
+                    <executions>
+                        <execution>
+                            <id>add-sf-codegen-sources</id>
+                            <phase>generate-sources</phase>
+                            <goals>
+                                <goal>add-source</goal>
+                            </goals>
+                            <configuration>
+                                <sources>
+                                    <source>${sf-codegen.java-out}</source>
+                                </sources>
+                            </configuration>
+                        </execution>
+                    </executions>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+        <plugins>
+            <!--
+              Test coverage. Every module must cover 100% of the lines and branches of its hand-written code
+              (jacoco:check at verify). Generated code is excluded below: it is tested through its generators
+              (golden files) and through the tests of the code that uses it. Lombok-generated methods are
+              excluded via lombok.config (addLombokGeneratedAnnotation).
+            -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>${jacoco.version}</version>
+                <configuration>
+                    <excludes>
+                        <!-- sf-models: Salesforce DTOs (camel-salesforce-maven-plugin) -->
+                        <exclude>org/apache/camel/salesforce/dto/**</exclude>
+                        <!-- sf-models: Avro classes (avro-maven-plugin) -->
+                        <exclude>com/eadx/avro/**</exclude>
+                        <!-- sf-models: GenerateMappers / GenerateModelContextEnum output and MapStruct impls -->
+                        <exclude>com/eadx/mappers/**</exclude>
+                        <exclude>com/eadx/context/**</exclude>
+                        <!-- sf-codegen output (see src/main/codegen/templates.properties of each module) -->
+                        <exclude>com/eadx/salesforce/adapter/routes/base/GeneratedRoutes*</exclude>
+                        <exclude>com/eadx/salesforce/adapter/routes/context/**</exclude>
+                        <exclude>com/eadx/salesforce/kafka/config/SerDesConfig*</exclude>
+                    </excludes>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>jacoco-prepare-agent</id>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>jacoco-report</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>jacoco-check</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                        <configuration>
+                            <!-- with -DskipTests the data in target/jacoco.exec is stale -->
+                            <skip>${skipTests}</skip>
+                            <haltOnFailure>${jacoco.haltOnFailure}</haltOnFailure>
+                            <rules>
+                                <rule>
+                                    <element>BUNDLE</element>
+                                    <limits>
+                                        <limit>
+                                            <counter>LINE</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>${jacoco.minimum.line}</minimum>
+                                        </limit>
+                                        <limit>
+                                            <counter>BRANCH</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>${jacoco.minimum.branch}</minimum>
+                                        </limit>
+                                    </limits>
+                                </rule>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.13.0</version>
+                <configuration>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>org.mapstruct</groupId>
+                            <artifactId>mapstruct-processor</artifactId>
+                            <version>${mapstruct.version}</version>
+                        </path>
+                        <path>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                            <version>${lombok.version}</version>
+                        </path>
+                        <path>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok-mapstruct-binding</artifactId>
+                            <version>${lombok-mapstruct-binding.version}</version>
+                        </path>
+                    </annotationProcessorPaths>
+                    <compilerArgs>
+                        <compilerArg>-Amapstruct.defaultComponentModel=spring</compilerArg>
+                    </compilerArgs>
+                </configuration>
+            </plugin>
+        </plugins>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>true</filtering>
+            </resource>
+        </resources>
+    </build>
+
+    <repositories>
+        <!-- Confluent: kafka-avro-serializer, kafka-streams-avro-serde, kafka-schema-registry-client -->
+        <repository>
+            <id>confluent</id>
+            <url>https://packages.confluent.io/maven/</url>
+        </repository>
+    </repositories>
+
+    <profiles>
+        <!--
+          jacoco:check silently passes when there is no coverage data (a module without tests, or whose tests were
+          not run). Every module with main code must produce target/jacoco.exec, otherwise the build fails.
+        -->
+        <profile>
+            <id>require-coverage-data</id>
+            <activation>
+                <file>
+                    <exists>${basedir}/src/main/java</exists>
+                </file>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-enforcer-plugin</artifactId>
+                        <version>3.5.0</version>
+                        <executions>
+                            <execution>
+                                <id>require-coverage-data</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>enforce</goal>
+                                </goals>
+                                <configuration>
+                                    <skip>${skipTests}</skip>
+                                    <rules>
+                                        <requireFilesExist>
+                                            <files>
+                                                <file>${project.build.directory}/jacoco.exec</file>
+                                            </files>
+                                            <message>No coverage data for ${project.artifactId}: every module needs tests (see the jacoco-maven-plugin comment in the root pom).</message>
+                                        </requireFilesExist>
+                                    </rules>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
+</project>
