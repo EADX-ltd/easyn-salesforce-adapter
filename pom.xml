@@ -67,7 +67,7 @@
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <!-- Versions not managed by Spring Boot (or overriding it) -->
         <spring.camel.version>4.4.2</spring.camel.version>
-        <confluent.version>7.6.1</confluent.version>
+        <confluent.version>7.9.11</confluent.version>
         <avro.version>1.11.0</avro.version>
         <lombok.version>1.18.34</lombok.version>
         <mapstruct.version>1.5.5.Final</mapstruct.version>
